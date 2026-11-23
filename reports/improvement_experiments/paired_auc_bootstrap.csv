@@ -1,0 +1,5 @@
+dataset,comparison,macro_auc_difference,ci_95_lower,ci_95_upper,bootstrap_repetitions,bootstrap_seed
+source_test,temporal-tail 10% minus Section-specific MFCC CNN,-0.009299999999999956,-0.02516833333333327,0.005233333333333313,2000,20261109
+source_test,temporal-tail 10% minus MFCC + Isolation Forest,-0.001133333333333301,-0.04253749999999996,0.04001499999999988,2000,20261109
+target_test,temporal-tail 10% minus Section-specific MFCC CNN,-0.04883333333333336,-0.06757166666666668,-0.02826333333333333,2000,20261109
+target_test,temporal-tail 10% minus MFCC + Isolation Forest,-0.05026666666666665,-0.09166916666666673,-0.010359166666666676,2000,20261109

@@ -1,0 +1,4 @@
+section,normal_validation_count,score,threshold_percentile,threshold,validation_false_positives,validation_observed_fpr
+section_00,101,mean of highest-error 10% of frames,95,0.005604586098343134,5,0.04950495049504951
+section_01,101,mean of highest-error 10% of frames,95,0.008335704915225506,5,0.04950495049504951
+section_02,101,mean of highest-error 10% of frames,95,0.0056635476648807526,5,0.04950495049504951

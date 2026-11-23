@@ -2,6 +2,7 @@
 AURALIS Analysis History View.
 Provides a comprehensive audit trail of all acoustic analyses executed during the active session.
 Includes section and status filtering, aggregate telemetry, and CSV log export.
+Renders pure HTML via render_html.
 """
 
 from datetime import datetime
@@ -10,6 +11,7 @@ import streamlit as st
 
 from components.cards import render_telemetry_card
 from components.icons import get_svg_icon
+from components.html_utils import render_html
 
 
 def render_analysis_history(history: list, on_navigate_to_analysis=None):
@@ -18,7 +20,7 @@ def render_analysis_history(history: list, on_navigate_to_analysis=None):
     """
     st.markdown("### Acoustic Diagnostic Audit Trail")
     st.markdown(
-        "<p style='color:#94A3B8; margin-top:-8px; margin-bottom:18px; font-size:0.88rem;'>"
+        "<p style='color:#94A3B8; margin-top:-6px; margin-bottom:14px; font-size:0.88rem;'>"
         "Chronological audit log of all acoustic recordings analyzed during the active monitoring session. "
         "Filter by machine unit or diagnosis, inspect scores, and export session records."
         "</p>",
@@ -26,18 +28,16 @@ def render_analysis_history(history: list, on_navigate_to_analysis=None):
     )
 
     if not history:
-        st.markdown(
-            f"""
-            <div style="background:#0E131F; border:1px dashed #1E2638; border-radius:8px; padding:40px 20px; text-align:center;">
-                <div style="color:#06B6D4; margin-bottom:10px;">{get_svg_icon('history', 36, '#06B6D4')}</div>
-                <div style="font-size:1rem; font-weight:600; color:#F8FAFC;">No Diagnostic Records in Active Session</div>
-                <div style="font-size:0.82rem; color:#94A3B8; max-width:480px; margin:6px auto 16px auto; line-height:1.5;">
-                    Records are dynamically appended to this audit trail whenever an audio file is evaluated in <b>Live Analysis</b>.
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+        empty_icon = get_svg_icon('history', 32, '#06B6D4')
+        empty_html = f"""<div style="background:#0E131F; border:1px dashed #1E2638; border-radius:8px; padding:36px 20px; text-align:center;">
+    <div style="color:#06B6D4; margin-bottom:8px;">{empty_icon}</div>
+    <div style="font-size:0.95rem; font-weight:600; color:#F8FAFC;">No Diagnostic Records in Active Session</div>
+    <div style="font-size:0.8rem; color:#94A3B8; max-width:460px; margin:4px auto 14px auto; line-height:1.5;">
+        Records are dynamically appended to this audit trail whenever an audio file is evaluated in <strong>Live Analysis</strong>.
+    </div>
+</div>"""
+        render_html(empty_html)
+
         if on_navigate_to_analysis:
             col_c1, col_c2, col_c3 = st.columns([1, 1, 1])
             with col_c2:
@@ -87,7 +87,7 @@ def render_analysis_history(history: list, on_navigate_to_analysis=None):
             accent="amber"
         )
 
-    st.markdown("<div style='height: 15px;'></div>", unsafe_allow_html=True)
+    st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
 
     # Filter Controls
     col_f1, col_f2 = st.columns([1, 1])
@@ -144,4 +144,3 @@ def render_analysis_history(history: list, on_navigate_to_analysis=None):
                 file_name=f"auralis_audit_trail_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv",
                 mime="text/csv"
             )
-

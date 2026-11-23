@@ -1,4 +1,6 @@
-﻿from pathlib import Path
+import json
+import math
+from pathlib import Path
 import sys
 
 import librosa
@@ -16,13 +18,33 @@ N_FFT = 1024
 HOP_LENGTH = 256
 N_MFCC = 40
 
-MODEL_DIR = Path("models/mfcc_section_models")
+ROOT_DIR = Path(__file__).resolve().parents[1]
+MODEL_DIR = ROOT_DIR / "models" / "exp_a_per_coeff_norm"
+THRESHOLD_PATH = MODEL_DIR / "thresholds.json"
+SECTIONS = ("section_00", "section_01", "section_02")
 
-THRESHOLDS = {
-    "section_00": 0.0034717905800789595,
-    "section_01": 0.004484925419092178,
-    "section_02": 0.0031985826790332794,
-}
+
+def _load_thresholds():
+    with THRESHOLD_PATH.open("r", encoding="utf-8") as threshold_file:
+        thresholds = json.load(threshold_file)
+
+    if not isinstance(thresholds, dict):
+        raise ValueError(f"Threshold configuration must be a JSON object: {THRESHOLD_PATH}")
+
+    missing = set(SECTIONS) - set(thresholds)
+    if missing:
+        raise ValueError(f"Missing section thresholds {sorted(missing)} in {THRESHOLD_PATH}")
+
+    validated = {}
+    for section in SECTIONS:
+        value = thresholds[section]
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f"Invalid threshold for {section} in {THRESHOLD_PATH}: {value!r}")
+        validated[section] = float(value)
+    return validated
+
+
+THRESHOLDS = _load_thresholds()
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -64,14 +86,40 @@ def load_model(section):
             weights_only=False
         )
 
+        if not isinstance(checkpoint, dict):
+            raise ValueError(f"Invalid checkpoint structure: {checkpoint_path}")
+        if checkpoint.get("section") != section:
+            raise ValueError(
+                f"Checkpoint section mismatch in {checkpoint_path}: "
+                f"expected {section}, got {checkpoint.get('section')!r}"
+            )
+        if checkpoint.get("normalization") != "per_coefficient":
+            raise ValueError(
+                f"Checkpoint does not use per-coefficient normalization: {checkpoint_path}"
+            )
+        if "model_state_dict" not in checkpoint:
+            raise ValueError(f"Checkpoint has no model_state_dict: {checkpoint_path}")
+
+        coeff_mean = np.asarray(checkpoint.get("coeff_mean"), dtype=np.float32)
+        coeff_std = np.asarray(checkpoint.get("coeff_std"), dtype=np.float32)
+        if coeff_mean.shape != (N_MFCC,) or coeff_std.shape != (N_MFCC,):
+            raise ValueError(
+                f"Expected coefficient statistics with shape ({N_MFCC},) in {checkpoint_path}; "
+                f"got mean {coeff_mean.shape}, std {coeff_std.shape}"
+            )
+        if not np.isfinite(coeff_mean).all() or not np.isfinite(coeff_std).all():
+            raise ValueError(f"Non-finite coefficient statistics in {checkpoint_path}")
+        if np.any(coeff_std <= 0):
+            raise ValueError(f"Non-positive coefficient standard deviation in {checkpoint_path}")
+
         model = CNN_Autoencoder().to(DEVICE)
         model.load_state_dict(checkpoint["model_state_dict"])
         model.eval()
 
         _models[section] = {
             "model": model,
-            "mean": float(checkpoint["mean"]),
-            "std": float(checkpoint["std"]),
+            "coeff_mean": coeff_mean,
+            "coeff_std": coeff_std,
             "threshold": THRESHOLDS[section]
         }
 
@@ -86,14 +134,18 @@ def predict_audio(audio_path, section):
 
     features = extract_mfcc(audio_path)
 
+    if features.ndim != 2 or features.shape[0] != N_MFCC:
+        raise ValueError(
+            f"Expected MFCC features with shape ({N_MFCC}, frames), got {features.shape}"
+        )
     if not np.isfinite(features).all():
         raise ValueError("Audio features contain invalid values.")
 
     saved = load_model(section)
 
-    normalized = (
-        features.astype(np.float32) - saved["mean"]
-    ) / (saved["std"] + 1e-8)
+    mean = saved["coeff_mean"][:, np.newaxis].astype(np.float32)
+    std = saved["coeff_std"][:, np.newaxis].astype(np.float32)
+    normalized = (features.astype(np.float32) - mean) / (std + 1e-8)
 
     x = torch.from_numpy(normalized).unsqueeze(0).unsqueeze(0)
     x = x.to(device=DEVICE, dtype=torch.float32)

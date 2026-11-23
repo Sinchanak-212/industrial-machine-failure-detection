@@ -32,6 +32,7 @@ st.markdown(AURALIS_CSS, unsafe_allow_html=True)
 
 from components.header import render_industrial_header
 from components.icons import get_svg_icon
+from components.html_utils import render_html
 from inference import THRESHOLDS, DEVICE
 from views.overview import render_overview
 from views.audio_analysis import render_audio_analysis
@@ -68,27 +69,23 @@ def main():
     # ==========================
     with st.sidebar:
         # AURALIS Brand Identity
-        logo_svg = get_svg_icon("logo", 22, "#06B6D4")
-        st.markdown(
-            f"""
-            <div style="padding: 12px 0 16px 0; border-bottom: 1px solid rgba(255,255,255,0.07); margin-bottom: 16px;">
-                <div style="display:flex; align-items:center; gap:10px;">
-                    <div style="background-color: rgba(6, 182, 212, 0.12); border: 1px solid rgba(6, 182, 212, 0.35); width:36px; height:36px; border-radius:6px; display:flex; align-items:center; justify-content:center;">
-                        {logo_svg}
-                    </div>
-                    <div>
-                        <div style="font-weight:700; font-size:1.1rem; color:#F8FAFC; letter-spacing:0.02em;">AURALIS</div>
-                        <div style="font-size:0.7rem; color:#06B6D4; font-weight:600; letter-spacing:0.08em; text-transform:uppercase;">Industrial Intelligence</div>
-                    </div>
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+        logo_svg = get_svg_icon("logo", 20, "#06B6D4")
+        brand_html = f"""<div style="padding: 10px 0 14px 0; border-bottom: 1px solid rgba(255,255,255,0.07); margin-bottom: 14px;">
+    <div style="display:flex; align-items:center; gap:10px;">
+        <div style="background-color: rgba(6, 182, 212, 0.10); border: 1px solid rgba(6, 182, 212, 0.3); width:32px; height:32px; border-radius:5px; display:flex; align-items:center; justify-content:center;">
+            {logo_svg}
+        </div>
+        <div>
+            <div style="font-weight:700; font-size:1.05rem; color:#F8FAFC; letter-spacing:0.02em; line-height:1.2;">AURALIS</div>
+            <div style="font-size:0.68rem; color:#06B6D4; font-weight:600; letter-spacing:0.06em; text-transform:uppercase;">Industrial Intelligence</div>
+        </div>
+    </div>
+</div>"""
+        render_html(brand_html)
 
         # Global Machine Section Selector
         st.markdown(
-            "<div style='font-size:0.72rem; color:#64748B; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:4px;'>Target Asset Section</div>",
+            "<div style='font-size:0.7rem; color:#64748B; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:4px;'>Target Asset Section</div>",
             unsafe_allow_html=True
         )
         sections = list(THRESHOLDS.keys())
@@ -106,19 +103,15 @@ def main():
             current_sec = sidebar_sec
 
         active_thr = THRESHOLDS[current_sec]
-        st.markdown(
-            f"""
-            <div style="background:#0E131F; border:1px solid #182236; border-radius:4px; padding:6px 10px; margin-top:2px; margin-bottom:16px; font-size:0.72rem; font-family:'JetBrains Mono', monospace; color:#94A3B8; display:flex; justify-content:space-between;">
-                <span>Locked P95:</span>
-                <span style="color:#F59E0B; font-weight:600;">{active_thr:.6f}</span>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+        thr_badge_html = f"""<div style="background:#0E131F; border:1px solid #182236; border-radius:4px; padding:5px 8px; margin-top:2px; margin-bottom:14px; font-size:0.7rem; font-family:'JetBrains Mono', monospace; color:#94A3B8; display:flex; justify-content:space-between;">
+    <span>Locked P95:</span>
+    <span style="color:#F59E0B; font-weight:600;">{active_thr:.6f}</span>
+</div>"""
+        render_html(thr_badge_html)
 
         # Navigation Menu
         st.markdown(
-            "<div style='font-size:0.72rem; color:#64748B; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:6px;'>Navigation</div>",
+            "<div style='font-size:0.7rem; color:#64748B; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:4px;'>Navigation</div>",
             unsafe_allow_html=True
         )
 
@@ -130,7 +123,6 @@ def main():
             "About the System"
         ]
 
-        # Find current active index
         current_nav = st.session_state["active_nav"]
         if current_nav not in nav_options:
             current_nav = "Overview"
@@ -144,51 +136,43 @@ def main():
         )
         st.session_state["active_nav"] = selected_nav
 
-        st.markdown("<hr style='margin: 18px 0; border-color: rgba(255,255,255,0.06);'>", unsafe_allow_html=True)
+        st.markdown("<hr style='margin: 14px 0; border-color: rgba(255,255,255,0.06);'>", unsafe_allow_html=True)
 
         # Live Session Counters in Sidebar
         history = st.session_state["history"]
         total_tests = len(history)
         normal_tests = sum(1 for h in history if not h.get("is_anomaly", False))
         anomaly_tests = sum(1 for h in history if h.get("is_anomaly", False))
+        anom_color = "#F87171" if anomaly_tests > 0 else "#94A3B8"
 
-        st.markdown(
-            f"""
-            <div style="background:#0E131F; border:1px solid #182236; border-radius:6px; padding:12px; margin-bottom:14px;">
-                <div style="font-size:0.7rem; color:#64748B; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:6px;">Session Diagnostics</div>
-                <div style="display:flex; justify-content:space-between; margin-bottom:3px; font-size:0.78rem;">
-                    <span style="color:#94A3B8;">Analyses Run:</span>
-                    <span style="font-family:'JetBrains Mono'; font-weight:600; color:#F8FAFC;">{total_tests}</span>
-                </div>
-                <div style="display:flex; justify-content:space-between; margin-bottom:3px; font-size:0.78rem;">
-                    <span style="color:#94A3B8;">Normal Confirmed:</span>
-                    <span style="font-family:'JetBrains Mono'; font-weight:600; color:#34D399;">{normal_tests}</span>
-                </div>
-                <div style="display:flex; justify-content:space-between; font-size:0.78rem;">
-                    <span style="color:#94A3B8;">Anomalous Alerts:</span>
-                    <span style="font-family:'JetBrains Mono'; font-weight:600; color:{'#F87171' if anomaly_tests > 0 else '#94A3B8'};">{anomaly_tests}</span>
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+        session_counter_html = f"""<div style="background:#0E131F; border:1px solid #182236; border-radius:6px; padding:10px 12px; margin-bottom:14px;">
+    <div style="font-size:0.68rem; color:#64748B; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:6px;">Session Diagnostics</div>
+    <div style="display:flex; justify-content:space-between; margin-bottom:3px; font-size:0.75rem;">
+        <span style="color:#94A3B8;">Analyses Run:</span>
+        <span style="font-family:'JetBrains Mono'; font-weight:600; color:#F8FAFC;">{total_tests}</span>
+    </div>
+    <div style="display:flex; justify-content:space-between; margin-bottom:3px; font-size:0.75rem;">
+        <span style="color:#94A3B8;">Normal Confirmed:</span>
+        <span style="font-family:'JetBrains Mono'; font-weight:600; color:#34D399;">{normal_tests}</span>
+    </div>
+    <div style="display:flex; justify-content:space-between; font-size:0.75rem;">
+        <span style="color:#94A3B8;">Anomalous Alerts:</span>
+        <span style="font-family:'JetBrains Mono'; font-weight:600; color:{anom_color};">{anomaly_tests}</span>
+    </div>
+</div>"""
+        render_html(session_counter_html)
 
         # System Status Indicator
         dev_str = str(DEVICE).upper()
-        is_cuda = "CUDA" in dev_str
-        st.markdown(
-            f"""
-            <div style="font-size:0.72rem; color:#64748B; font-family:'JetBrains Mono', monospace; line-height:1.5;">
-                <div style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">
-                    <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#10B981; box-shadow:0 0 6px #10B981;"></span>
-                    <span style="color:#34D399; font-weight:600;">ALL SYSTEMS OPERATIONAL</span>
-                </div>
-                <div>HARDWARE: <span style="color:#F8FAFC;">{dev_str}</span></div>
-                <div>PIPELINE: <span style="color:#94A3B8;">PyTorch MFCC-40 AE</span></div>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+        status_html = f"""<div style="font-size:0.7rem; color:#64748B; font-family:'JetBrains Mono', monospace; line-height:1.5;">
+    <div style="display:flex; align-items:center; gap:6px; margin-bottom:3px;">
+        <span style="display:inline-block; width:6px; height:6px; border-radius:50%; background:#10B981; box-shadow:0 0 6px #10B981;"></span>
+        <span style="color:#34D399; font-weight:600;">ALL SYSTEMS OPERATIONAL</span>
+    </div>
+    <div>HARDWARE: <span style="color:#F8FAFC;">{dev_str}</span></div>
+    <div>PIPELINE: <span style="color:#94A3B8;">PyTorch MFCC-40 AE</span></div>
+</div>"""
+        render_html(status_html)
 
     # ==========================
     # TOP CONTEXT RIBBON

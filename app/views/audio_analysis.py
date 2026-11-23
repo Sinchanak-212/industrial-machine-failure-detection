@@ -3,6 +3,7 @@ AURALIS Live Analysis View.
 Provides enterprise audio ingestion, WAV validation, benchmark sample loading,
 real-time PyTorch CNN Autoencoder inference via predict_audio(),
 waveform and MFCC spectrogram generation, and score vs. threshold telemetry.
+Renders pure HTML via render_html.
 """
 
 from datetime import datetime
@@ -24,6 +25,7 @@ from components.cards import (
     render_scientific_callout
 )
 from components.icons import get_svg_icon
+from components.html_utils import render_html
 from components.visualizations import (
     create_waveform_and_mfcc_plot,
     render_score_vs_threshold_chart
@@ -37,43 +39,43 @@ BENCHMARK_SAMPLES = {
         "path": "data/raw/fan/target_test/section_00_target_test_normal_0000.wav",
         "section": "section_00",
         "expected": "Normal",
-        "description": "Baseline healthy fan operation sound in target domain."
+        "description": "Held-out target normal reference; Experiment A score 0.051054 is below its section-specific threshold."
     },
     "section_00 - Target Test Anomaly (0044)": {
         "path": "data/raw/fan/target_test/section_00_target_test_anomaly_0044.wav",
         "section": "section_00",
         "expected": "Anomalous",
-        "description": "High reconstruction error anomaly (score ~0.004530 > threshold 0.003472)."
+        "description": "Held-out target anomaly reference; Experiment A score 0.068304 is above its section-specific threshold."
     },
     "section_00 - Source Test Anomaly (0013)": {
         "path": "data/raw/fan/source_test/section_00_source_test_anomaly_0013.wav",
         "section": "section_00",
         "expected": "Anomalous",
-        "description": "Source test split anomaly (score ~0.003743 > threshold 0.003472)."
+        "description": "Held-out source anomaly reference; Experiment A score 0.075613 is above its section-specific threshold."
     },
     "section_01 - Target Test Normal (0000)": {
         "path": "data/raw/fan/target_test/section_01_target_test_normal_0000.wav",
         "section": "section_01",
         "expected": "Normal",
-        "description": "Baseline healthy sound for machine unit 01."
+        "description": "Held-out target normal reference; Experiment A score 0.058680 is below its section-specific threshold."
     },
     "section_01 - Target Test Anomaly (0029)": {
         "path": "data/raw/fan/target_test/section_01_target_test_anomaly_0029.wav",
         "section": "section_01",
         "expected": "Anomalous",
-        "description": "Acoustic anomaly for machine unit 01 (score ~0.004775 > threshold 0.004485)."
+        "description": "Held-out target anomaly reference; Experiment A score 0.064916 is above its section-specific threshold."
     },
     "section_02 - Target Test Normal (0000)": {
         "path": "data/raw/fan/target_test/section_02_target_test_normal_0000.wav",
         "section": "section_02",
         "expected": "Normal",
-        "description": "Baseline healthy sound for machine unit 02."
+        "description": "Held-out target normal reference; Experiment A score 0.052885 is below its section-specific threshold."
     },
     "section_02 - Target Test Anomaly (0017)": {
         "path": "data/raw/fan/target_test/section_02_target_test_anomaly_0017.wav",
         "section": "section_02",
         "expected": "Anomalous",
-        "description": "Acoustic anomaly for machine unit 02 (score ~0.004009 > threshold 0.003199)."
+        "description": "Known Experiment A miss: held-out anomaly score 0.056487 is below its section-specific threshold and was predicted Normal."
     }
 }
 
@@ -84,7 +86,7 @@ def render_audio_analysis(current_section: str, update_section_callback):
     """
     st.markdown("### Live Acoustic Diagnostics & Signal Analysis")
     st.markdown(
-        "<p style='color:#94A3B8; margin-top:-8px; margin-bottom:18px; font-size:0.88rem;'>"
+        "<p style='color:#94A3B8; margin-top:-6px; margin-bottom:14px; font-size:0.88rem;'>"
         "Ingest raw acoustic signals (.wav) for real-time PyTorch CNN Autoencoder feature extraction and reconstruction scoring."
         "</p>",
         unsafe_allow_html=True
@@ -107,20 +109,16 @@ def render_audio_analysis(current_section: str, update_section_callback):
 
     with col_sec2:
         section_thresh = THRESHOLDS[selected_section]
-        st.markdown(
-            f"""
-            <div style="background:#0E131F; border:1px solid #1E2638; border-radius:6px; padding:10px 14px; margin-top:24px;">
-                <div style="display:flex; justify-content:space-between; align-items:center;">
-                    <span style="font-size:0.72rem; color:#94A3B8; font-weight:600; text-transform:uppercase;">Unit Cutoff Threshold (P95):</span>
-                    <span style="font-family:'JetBrains Mono', monospace; color:#F59E0B; font-weight:700;">{section_thresh:.8f}</span>
-                </div>
-                <div style="font-size:0.72rem; color:#64748B; margin-top:2px;">
-                    Calibrated on 101 normal validation recordings (nom. 5% FPR)
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+        thresh_info_html = f"""<div style="background:#0E131F; border:1px solid #1E2638; border-radius:6px; padding:10px 14px; margin-top:24px;">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span style="font-size:0.72rem; color:#94A3B8; font-weight:600; text-transform:uppercase;">Unit Cutoff Threshold (P95):</span>
+        <span style="font-family:'JetBrains Mono', monospace; color:#F59E0B; font-weight:700;">{section_thresh:.8f}</span>
+    </div>
+    <div style="font-size:0.72rem; color:#64748B; margin-top:2px;">
+        Calibrated on 101 normal validation recordings (nom. 5% FPR)
+    </div>
+</div>"""
+        render_html(thresh_info_html)
 
     st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
 
@@ -141,14 +139,12 @@ def render_audio_analysis(current_section: str, update_section_callback):
             key="custom_wav_uploader",
             help="Upload an uncompressed WAV sound recording of the machine fan."
         )
-        st.markdown(
-            """
-            <div style="font-size:0.75rem; color:#64748B; margin-top:4px; font-family:'JetBrains Mono', monospace;">
-                SUPPORTED FORMATS: PCM 16-bit WAV &bull; Resampled automatically to 16,000 Hz &bull; Channels averaged to mono
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+        format_spec_html = """<div style="font-size:0.75rem; color:#64748B; margin-top:4px; font-family:'JetBrains Mono', monospace;">
+    SUPPORTED FORMATS: PCM 16-bit WAV &bull; Resampled automatically to 16,000 Hz &bull; Channels averaged to mono
+</div>"""
+        render_html(format_spec_html)
+        st.caption("Predictions for uploaded recordings are generated by the selected section model; no ground-truth label is provided to inference.")
+        
         if uploaded_file is not None:
             if not uploaded_file.name.lower().endswith(".wav"):
                 st.error("Invalid file format. Please upload a standard PCM .WAV audio file.")
@@ -158,7 +154,7 @@ def render_audio_analysis(current_section: str, update_section_callback):
 
     with tab_bench:
         st.markdown(
-            "<div style='font-size:0.82rem; color:#94A3B8; margin-bottom:8px;'>"
+            "<div style='font-size:0.82rem; color:#94A3B8; margin-bottom:6px;'>"
             "Select verified acoustic test recordings from the MIMII DUE fan dataset splits for instant diagnostic verification:"
             "</div>",
             unsafe_allow_html=True
@@ -171,19 +167,16 @@ def render_audio_analysis(current_section: str, update_section_callback):
         
         sample_meta = BENCHMARK_SAMPLES[selected_sample_key]
         sample_rel_path = sample_meta["path"]
+        expected_color = "#F87171" if sample_meta['expected'] == 'Anomalous' else "#06B6D4"
         
-        st.markdown(
-            f"""
-            <div style="font-size:0.8rem; color:#CBD5E1; background:#080C14; border:1px solid #182236; border-radius:6px; padding:10px 14px; margin-bottom:12px;">
-                <div><strong>Description:</strong> {sample_meta['description']}</div>
-                <div style="margin-top:4px;">
-                    <strong>Expected Diagnosis:</strong> <span style="font-family:'JetBrains Mono'; color:{'#F87171' if sample_meta['expected']=='Anomalous' else '#06B6D4'};">{sample_meta['expected']}</span> &bull; 
-                    <strong>Designated Section:</strong> <span style="font-family:'JetBrains Mono'; color:#38BDF8;">{sample_meta['section']}</span>
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+        sample_desc_html = f"""<div style="font-size:0.8rem; color:#CBD5E1; background:#080C14; border:1px solid #182236; border-radius:6px; padding:10px 14px; margin-bottom:12px;">
+    <div><strong>Description:</strong> {sample_meta['description']}</div>
+    <div style="margin-top:4px;">
+        <strong>Benchmark Reference Label (not supplied to model):</strong> <span style="font-family:'JetBrains Mono'; color:{expected_color};">{sample_meta['expected']}</span> &bull; 
+        <strong>Designated Section:</strong> <span style="font-family:'JetBrains Mono'; color:#38BDF8;">{sample_meta['section']}</span>
+    </div>
+</div>"""
+        render_html(sample_desc_html)
 
         col_b1, col_b2 = st.columns([1, 2])
         with col_b1:
@@ -211,12 +204,10 @@ def render_audio_analysis(current_section: str, update_section_callback):
         col_audio, col_btn = st.columns([2, 1])
         with col_audio:
             st.audio(audio_bytes_to_play, format="audio/wav")
-            st.markdown(
-                f"<div style='font-size:0.75rem; color:#64748B; font-family:\"JetBrains Mono\"; margin-top:2px;'>"
-                f"Source: <strong>{display_filename}</strong> &bull; Assigned Unit: <strong>{selected_section}</strong>"
-                f"</div>",
-                unsafe_allow_html=True
-            )
+            audio_info_html = f"""<div style="font-size:0.75rem; color:#64748B; font-family:'JetBrains Mono'; margin-top:2px;">
+    Source: <strong>{display_filename}</strong> &bull; Assigned Unit: <strong>{selected_section}</strong>
+</div>"""
+            render_html(audio_info_html)
 
         with col_btn:
             st.markdown("<div style='height: 14px;'></div>", unsafe_allow_html=True)
@@ -360,14 +351,10 @@ def render_audio_analysis(current_section: str, update_section_callback):
             section=rec["section"]
         )
 
-        st.markdown(
-            """
-            <div style="background:#0E131F; border:1px solid #182236; border-radius:6px; padding:12px 16px; margin-top:8px; font-size:0.8rem; color:#94A3B8; line-height:1.5;">
-                <strong style="color:#F8FAFC;">Diagnostic Interpretation:</strong> The <strong>Reconstruction Error</strong> represents the Mean Squared Error between the original 40 MFCC features and the Autoencoder's reconstructed tensor. Because the model was trained strictly on healthy machine sounds, unfamiliar acoustical vibrations yield higher reconstruction error. If the score exceeds the <strong>Validation Threshold</strong> (calibrated at the 95th percentile of normal operational sounds), an anomaly alert is raised.
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
+        interp_html = """<div style="background:#0E131F; border:1px solid #182236; border-radius:6px; padding:12px 16px; margin-top:8px; font-size:0.8rem; color:#94A3B8; line-height:1.5;">
+    <strong style="color:#F8FAFC;">Diagnostic Interpretation:</strong> The <strong>Reconstruction Error</strong> represents the Mean Squared Error between the original 40 MFCC features and the Autoencoder's reconstructed tensor. Because the model was trained strictly on healthy machine sounds, unfamiliar acoustical vibrations yield higher reconstruction error. If the score exceeds the <strong>Validation Threshold</strong> (calibrated at the 95th percentile of normal operational sounds), an anomaly alert is raised.
+</div>"""
+        render_html(interp_html)
 
         st.markdown("<div style='height: 15px;'></div>", unsafe_allow_html=True)
 
